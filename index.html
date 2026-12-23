@@ -6,9 +6,7 @@
 <title>LUZxUZUY Random 4</title>
 
 <style>
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
@@ -32,15 +30,9 @@ body {
     box-shadow: 0 15px 50px #0008;
 }
 
-h1 {
-    font-size: 25px;
-    color: #55aaff;
-}
+h1 { font-size: 25px; color: #55aaff; }
 
-.subtitle {
-    color: #9baac1;
-    font-size: 14px;
-}
+.subtitle { color: #9baac1; font-size: 14px; }
 
 .result {
     display: flex;
@@ -61,6 +53,26 @@ h1 {
     font-size: 35px;
     font-weight: bold;
     color: #55b5ff;
+    transition: color .2s, border-color .2s, background .2s;
+}
+
+.number.locked {
+    color: #4ade80;
+    border-color: #2f6b46;
+    background: #14261d;
+    animation: pop .25s ease;
+}
+
+@keyframes pop {
+    0%   { transform: scale(.8); }
+    60%  { transform: scale(1.08); }
+    100% { transform: scale(1); }
+}
+
+.actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
 button {
@@ -73,11 +85,24 @@ button {
     font-size: 17px;
     font-weight: bold;
     cursor: pointer;
+    transition: transform .1s, opacity .2s, background .2s;
 }
 
-button:active {
-    transform: scale(.97);
+button:active:not(:disabled) { transform: scale(.97); }
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
 }
+
+.btn-secondary {
+    background: #1c2b43;
+    border: 1px solid #35527a;
+    color: #55b5ff;
+    font-size: 15px;
+}
+
+.btn-secondary:hover:not(:disabled) { background: #22354f; }
 
 .info {
     margin-top: 18px;
@@ -92,10 +117,47 @@ button:active {
     font-size: 14px;
 }
 
-.history ul {
-    padding-left: 20px;
+.history ul { padding-left: 20px; }
+
+.history li {
+    cursor: pointer;
+    padding: 3px 0;
+    border-radius: 6px;
+    transition: color .2s;
 }
 
+.history li:hover { color: #55b5ff; }
+
+.history li.empty {
+    cursor: default;
+    list-style: none;
+    margin-left: -20px;
+    color: #6b7c94;
+    font-style: italic;
+}
+
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%) translateY(20px);
+    background: #2589ff;
+    color: #fff;
+    padding: 11px 22px;
+    border-radius: 30px;
+    font-size: 14px;
+    font-weight: bold;
+    box-shadow: 0 8px 25px #0009;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s, transform .25s;
+    z-index: 99;
+}
+
+.toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
 </style>
 </head>
 
@@ -112,7 +174,12 @@ button:active {
         <div class="number">?</div>
     </div>
 
-    <button onclick="generate()">RANDOM NGAY</button>
+    <div class="actions">
+        <button id="genBtn" onclick="generate()">RANDOM NGAY</button>
+        <button id="copyBtn" class="btn-secondary" onclick="copyResult()" disabled>
+            📋 SAO CHÉP KẾT QUẢ
+        </button>
+    </div>
 
     <p class="info" id="status">Sẵn sàng tạo kết quả</p>
 
@@ -122,13 +189,25 @@ button:active {
     </div>
 </div>
 
-<script>
-let previousResult = "";
-let historyList = [];
+<div class="toast" id="toast"></div>
 
-function generate() {
-    let digits;
-    let result;
+<script>
+const resultEl  = document.getElementById("result");
+const statusEl  = document.getElementById("status");
+const genBtn    = document.getElementById("genBtn");
+const copyBtn   = document.getElementById("copyBtn");
+const historyEl = document.getElementById("history");
+const toastEl   = document.getElementById("toast");
+
+let previousResult = "";
+let currentResult  = "";
+let historyList    = [];
+let rolling        = false;
+let toastTimer     = null;
+
+/* ---------- Sinh kết quả ngẫu nhiên 4 số không trùng ---------- */
+function randomResult() {
+    let digits, result;
 
     do {
         digits = [0,1,2,3,4,5,6,7,8,9];
@@ -140,32 +219,132 @@ function generate() {
         }
 
         result = digits.slice(0, 4).join("");
-
     } while (result === previousResult);
 
+    return result;
+}
+
+/* ---------- Quay số + hiệu ứng chạy số ---------- */
+function generate() {
+    if (rolling) return;
+
+    const result = randomResult();
     previousResult = result;
 
-    // Hiển thị kết quả
-    document.getElementById("result").innerHTML =
-        result.split("").map(n =>
-            `<div class="number">${n}</div>`
-        ).join("");
+    rolling = true;
+    genBtn.disabled  = true;
+    copyBtn.disabled = true;
+    statusEl.textContent = "Đang quay số...";
 
-    document.getElementById("status").textContent =
-        "Đã tạo kết quả mới thành công!";
+    const cells = resultEl.querySelectorAll(".number");
+    cells.forEach(c => c.classList.remove("locked"));
 
-    // Lưu lịch sử
+    // Bắt đầu chạy số
+    let lockedCount = 0;
+    const spin = setInterval(() => {
+        cells.forEach((cell, i) => {
+            if (i >= lockedCount) {
+                cell.textContent = Math.floor(Math.random() * 10);
+            }
+        });
+    }, 50);
+
+    const DURATION = 800;   // thời gian quay
+    const STEP     = 130;   // độ trễ chốt từng số
+
+    // Chốt từng chữ số lần lượt
+    result.split("").forEach((digit, i) => {
+        setTimeout(() => {
+            cells[i].textContent = digit;
+            cells[i].classList.add("locked");
+            lockedCount = i + 1;
+        }, DURATION + i * STEP);
+    });
+
+    // Kết thúc
+    setTimeout(() => {
+        clearInterval(spin);
+
+        rolling          = false;
+        genBtn.disabled  = false;
+        copyBtn.disabled = false;
+        currentResult    = result;
+
+        statusEl.textContent = "Đã tạo kết quả mới thành công!";
+        addHistory(result);
+    }, DURATION + 4 * STEP + 100);
+}
+
+/* ---------- Lịch sử ---------- */
+function addHistory(result) {
     historyList.unshift(result);
+    if (historyList.length > 10) historyList.pop();
+    renderHistory();
+}
 
-    if (historyList.length > 10) {
-        historyList.pop();
+function renderHistory() {
+    if (!historyList.length) {
+        historyEl.innerHTML = '<li class="empty">Chưa có kết quả nào</li>';
+        return;
     }
 
-    document.getElementById("history").innerHTML =
-        historyList.map((item, index) =>
-            `<li>#${index + 1}: ${item}</li>`
-        ).join("");
+    historyEl.innerHTML = historyList.map((item, index) =>
+        `<li onclick="copyText('${item}')" title="Bấm để sao chép">#${index + 1}: ${item}</li>`
+    ).join("");
 }
+
+/* ---------- Sao chép ---------- */
+function copyResult() {
+    if (!currentResult || rolling) return;
+    copyText(currentResult);
+}
+
+function copyText(text) {
+    if (!text) return;
+
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text)
+            .then(() => showToast("✅ Đã sao chép: " + text))
+            .catch(() => fallbackCopy(text));
+    } else {
+        fallbackCopy(text);
+    }
+}
+
+function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.top = "-1000px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+
+    ta.focus();
+    ta.select();
+
+    try {
+        document.execCommand("copy");
+        showToast("✅ Đã sao chép: " + text);
+    } catch (e) {
+        showToast("❌ Không sao chép được!");
+    }
+
+    document.body.removeChild(ta);
+}
+
+/* ---------- Thông báo ---------- */
+function showToast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+        toastEl.classList.remove("show");
+    }, 1800);
+}
+
+/* ---------- Khởi tạo ---------- */
+renderHistory();
 </script>
 
 </body>
