@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LUZxUZUY Random 4</title>
+<title>RANDOM NGẪU NHIÊN</title>
 
 <style>
 * { box-sizing: border-box; }
@@ -164,7 +164,7 @@ button:disabled {
 <body>
 
 <div class="container">
-    <h1>LUZxUZUY RANDOM</h1>
+    <h1>RANDOM NGẪU NHIÊN</h1>
     <p class="subtitle">Random 4 chữ số không trùng lặp</p>
 
     <div class="result" id="result">
@@ -212,7 +212,6 @@ function randomResult() {
     do {
         digits = [0,1,2,3,4,5,6,7,8,9];
 
-        // Fisher-Yates Shuffle
         for (let i = digits.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [digits[i], digits[j]] = [digits[j], digits[i]];
@@ -239,7 +238,6 @@ function generate() {
     const cells = resultEl.querySelectorAll(".number");
     cells.forEach(c => c.classList.remove("locked"));
 
-    // Bắt đầu chạy số
     let lockedCount = 0;
     const spin = setInterval(() => {
         cells.forEach((cell, i) => {
@@ -249,10 +247,9 @@ function generate() {
         });
     }, 50);
 
-    const DURATION = 800;   // thời gian quay
-    const STEP     = 130;   // độ trễ chốt từng số
+    const DURATION = 800;
+    const STEP     = 130;
 
-    // Chốt từng chữ số lần lượt
     result.split("").forEach((digit, i) => {
         setTimeout(() => {
             cells[i].textContent = digit;
@@ -261,7 +258,6 @@ function generate() {
         }, DURATION + i * STEP);
     });
 
-    // Kết thúc
     setTimeout(() => {
         clearInterval(spin);
 
